@@ -2045,7 +2045,18 @@ def prets_create():
 @app.route("/api/prets/<int:pid>/rendu", methods=["PUT","POST"])
 @require_auth
 def prets_rendu(pid):
-    db.marquer_pret_rendu(pid)
+    data = request.json or {}
+    if data:
+        db.rendre_pret(pid, qte_rendue=data.get("qte"), catalogue_id=data.get("catalogue_id"), type_tabac=data.get("type_tabac"))
+    else:
+        db.marquer_pret_rendu(pid)
+    return ok({"id": pid})
+
+@app.route("/api/prets/<int:pid>", methods=["PUT"])
+@require_auth
+def prets_update(pid):
+    data = request.json or {}
+    db.update_pret(pid, data.get("type_tabac",""), data.get("qte_pretee",0), data.get("qte_rendre",0), data.get("date_echeance"), data.get("catalogue_id"))
     return ok({"id": pid})
 
 @app.route("/api/prets/<int:pid>", methods=["DELETE"])

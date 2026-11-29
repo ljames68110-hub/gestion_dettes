@@ -1297,6 +1297,67 @@ def delete_pret(pid):
         conn.commit()
 
 
+def update_pret(pid, type_tabac, qte_pretee, qte_rendre, date_echeance, catalogue_id):
+    """Modifie un pret et re-ajuste le stock (uniquement si le pret est en cours)."""
+    _ensure_prets_table()
+    with get_conn() as conn:
+        old = conn.execute("SELECT type_tabac, qte_pretee, catalogue_id, statut FROM prets WHERE id=?", (int(pid),)).fetchone()
+        if not old:
+            return False
+        o_type = (old[0] or ""); o_pretee = float(old[1] or 0); o_cat = old[2]; statut = old[3]
+        n_type = (type_tabac or "").strip(); n_pretee = float(qte_pretee or 0); n_rendre = float(qte_rendre or 0)
+        n_cat = int(catalogue_id) if catalogue_id else None
+        ech = date_echeance or None
+        if statut == "en_cours":
+            try:
+                if o_cat:
+                    conn.execute("UPDATE catalogue SET stock = COALESCE(stock,0) + ? WHERE id=?", (o_pretee, int(o_cat)))
+                elif o_type:
+                    conn.execute("UPDATE types_tabac SET stock = stock + ? WHERE nom=?", (o_pretee, o_type.strip()))
+                if n_cat:
+                    conn.execute("UPDATE catalogue SET stock = COALESCE(stock,0) - ? WHERE id=?", (n_pretee, n_cat))
+                elif n_type:
+                    conn.execute("UPDATE types_tabac SET stock = stock - ? WHERE nom=?", (n_pretee, n_type))
+            except Exception:
+                pass
+        conn.execute("UPDATE prets SET type_tabac=?, qte_pretee=?, qte_rendre=?, date_echeance=?, catalogue_id=? WHERE id=?",
+                     (n_type, n_pretee, n_rendre, ech, n_cat, int(pid)))
+        conn.commit()
+    return True
+
+def rendre_pret(pid, qte_rendue=None, catalogue_id=None, type_tabac=None):
+    """Enregistre un retour : on choisit l'article rendu et la quantite (retour partiel
+    possible). Remet au stock l'article REELLEMENT rendu. Si tout est rendu -> statut rendu,
+    sinon le pret reste en cours avec la quantite restante."""
+    _ensure_prets_table()
+    with get_conn() as conn:
+        row = conn.execute("SELECT type_tabac, qte_rendre, catalogue_id, statut FROM prets WHERE id=?", (int(pid),)).fetchone()
+        if not row or row[3] != "en_cours":
+            return False
+        o_type = (row[0] or ""); o_rendre = float(row[1] or 0); o_cat = row[2]
+        try:
+            q = float(qte_rendue) if qte_rendue is not None else o_rendre
+        except Exception:
+            q = o_rendre
+        if q <= 0:
+            q = o_rendre
+        r_cat = int(catalogue_id) if catalogue_id else (int(o_cat) if o_cat else None)
+        r_type = (type_tabac or o_type or "").strip()
+        try:
+            if r_cat:
+                conn.execute("UPDATE catalogue SET stock = COALESCE(stock,0) + ? WHERE id=?", (q, r_cat))
+            elif r_type:
+                conn.execute("UPDATE types_tabac SET stock = stock + ? WHERE nom=?", (q, r_type))
+        except Exception:
+            pass
+        reste = o_rendre - q
+        if reste > 0.001:
+            conn.execute("UPDATE prets SET qte_rendre=? WHERE id=?", (reste, int(pid)))
+        else:
+            conn.execute("UPDATE prets SET statut='rendu', date_rendu=datetime('now'), qte_rendre=0 WHERE id=?", (int(pid),))
+        conn.commit()
+    return True
+
 def reset_client_data(client_id):
     """Efface transactions + frais_dus + prets + factures d'un client."""
     _ensure_frais_dus_table(); _ensure_prets_table()
