@@ -144,6 +144,9 @@ def clients_create():
         batiment=data.get("batiment", ""),
         etage=data.get("etage", ""),
         type_client=data.get("type_client", "exterieur"),
+        snap=data.get("snap", ""),
+        whatsapp=data.get("whatsapp", ""),
+        messenger=data.get("messenger", ""),
     )
     return ok(db.get_client(cid)), 201
 
@@ -159,7 +162,7 @@ def clients_get(cid):
 @require_auth
 def clients_update(cid):
     data = request.json or {}
-    if not db.update_client(cid, **{k: data.get(k) for k in ("nom","email","tel","notes","photo","batiment","etage","type_client")}):
+    if not db.update_client(cid, **{k: data.get(k) for k in ("nom","email","tel","notes","photo","batiment","etage","type_client","snap","whatsapp","messenger")}):
         return err("Client introuvable", 404)
     return ok(db.get_client(cid))
 
