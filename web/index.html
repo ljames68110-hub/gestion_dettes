@@ -1506,12 +1506,25 @@ function renderMensual(){
       }
       tbody.appendChild(tr);
     });
+    (function(){ /* sous-total par categorie */
+      var _nom=sp[1].replace(/&#?\w+;/g,'').trim();
+      var _tr=document.createElement('tr');_tr.style.cssText='border-top:2px solid var(--gold2);background:var(--bg3)';
+      if(pq){
+        var svQ=rows.reduce((s,r)=>s+r.venduQ,0),srQ=rows.reduce((s,r)=>s+r.rembourseQ,0),sdQ=rows.reduce((s,r)=>s+r.detteQ,0),scQ=rows.reduce((s,r)=>s+r.cumulQ,0),sce=rows.reduce((s,r)=>s+r.cumul,0);
+        var dc=sdQ>0?'var(--green)':sdQ<0?'var(--red)':'var(--text3)',cc=scQ>0?'var(--green)':scQ<0?'var(--red)':'var(--text3)';
+        _tr.innerHTML='<td style="font-weight:700;color:var(--gold2)">Total '+_nom+'</td>'+'<td style="text-align:right" class="mono">'+(Math.abs(svQ)>0.001?pqf(svQ):'\u2014')+'</td>'+'<td style="text-align:right" class="mono">'+(Math.abs(srQ)>0.001?pqf(-srQ):'\u2014')+'</td>'+'<td style="text-align:right"><span class="mono" style="color:'+dc+';font-weight:700">'+pqf(sdQ)+'</span></td>'+'<td style="text-align:right"><span class="mono" style="color:'+cc+';font-weight:700">'+pqf(scQ)+'</span><span style="color:var(--text3);font-size:11px"> ('+(sce>=0?'+':'')+fmt(sce)+')</span></td>';
+      } else {
+        var sv=rows.reduce((s,r)=>s+r.vendu,0),srr=rows.reduce((s,r)=>s+r.rembourse,0),sd=rows.reduce((s,r)=>s+r.dette,0),sc=rows.reduce((s,r)=>s+r.cumul,0);
+        var dc=sd>=0?'var(--green)':'var(--red)',cc=sc>=0?'var(--green)':'var(--red)';
+        _tr.innerHTML='<td style="font-weight:700;color:var(--gold2)">Total '+_nom+'</td>'+'<td style="text-align:right" class="mono">'+(sv>0?'+'+fmt(sv):'\u2014')+'</td>'+'<td style="text-align:right;color:var(--red)" class="mono">'+(srr>0?'-'+fmt(srr):'\u2014')+'</td>'+'<td style="text-align:right"><span class="mono" style="color:'+dc+';font-weight:700">'+(sd>=0?'+':'')+fmt(sd)+'</span></td>'+'<td style="text-align:right"><span class="mono" style="color:'+cc+';font-weight:700">'+(sc>=0?'+':'')+fmt(sc)+'</span></td>';
+      }
+      tbody.appendChild(_tr);
+    })();
     if(sp[0]!=='tabac'){gv+=rows.reduce((s,r)=>s+r.vendu,0);gr+=rows.reduce((s,r)=>s+r.rembourse,0);gd+=rows.reduce((s,r)=>s+r.dette,0);}
     gc+=rows.reduce((s,r)=>s+r.cumul,0);
   });
   if(!anyRow){tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:20px">Aucune donnée</td></tr>';document.getElementById('mensualTotal').innerHTML='';return;}
-  const dc=gd>=0?'var(--green)':'var(--red)';const cc=gc>=0?'var(--green)':'var(--red)';
-  document.getElementById('mensualTotal').innerHTML='<span style="color:var(--text3);font-size:11px;text-transform:uppercase;letter-spacing:1px">Totaux (€, hors paquets)</span><span class="mono">'+(gv>0?'+':'')+fmt(gv)+'</span><span class="mono" style="color:var(--red)">'+(gr>0?'-':'')+fmt(gr)+'</span><span class="mono" style="color:'+dc+'">'+(gd>=0?'+':'')+fmt(gd)+'</span><span class="mono" style="color:'+cc+';font-weight:700">'+(gc>=0?'+':'')+fmt(gc)+'</span>';
+  document.getElementById('mensualTotal').innerHTML='';
 }
 
 // ── CLIENTS ──
