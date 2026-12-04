@@ -1025,7 +1025,7 @@ select option{background:var(--bg3)}
     <div class="form-grid">
       <div class="form-group full"><label>Nom complet *</label><input type="text" id="cNom" placeholder="Jean Dupont"></div>
       <div class="form-group"><label>Email</label><input type="email" id="cEmail" placeholder="jean@exemple.fr"></div>
-      <div class="form-group"><label>Téléphone</label><input type="tel" id="cTel" placeholder="06 12 34 56 78"></div><div class="form-group"><label>Bâtiment</label><input type="text" id="cBatiment" placeholder="Ex : A, B, 3..."></div><div class="form-group"><label>Étage</label><input type="text" id="cEtage" placeholder="Ex : 2"></div><div class="form-group"><label>Type</label><select id="cType" style="width:100%;padding:10px;border-radius:var(--radius2);border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:14px"><option value="exterieur">Extérieur</option><option value="cd">CD</option></select></div><div class="form-group"><label>Snapchat</label><input type="text" id="cSnap" placeholder="pseudo Snap"></div><div class="form-group"><label>WhatsApp</label><input type="text" id="cWhatsapp" placeholder="numéro ou lien"></div><div class="form-group"><label>Messenger</label><input type="text" id="cMessenger" placeholder="pseudo / lien Messenger"></div>
+      <div class="form-group"><label>Téléphone</label><input type="tel" id="cTel" placeholder="06 12 34 56 78"></div><div class="form-group"><label>Bâtiment</label><input type="text" id="cBatiment" placeholder="Ex : A, B, 3..."></div><div class="form-group"><label>Étage</label><input type="text" id="cEtage" placeholder="Ex : 2"></div><div class="form-group"><label>Type</label><select id="cType" style="width:100%;padding:10px;border-radius:var(--radius2);border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:14px"><option value="exterieur">Extérieur</option><option value="cd">CD</option></select></div><div class="form-group"><label>Snapchat</label><input type="text" id="cSnap" placeholder="pseudo Snap"></div><div class="form-group"><label>WhatsApp</label><input type="text" id="cWhatsapp" placeholder="numéro ou lien"></div><div class="form-group"><label>Messenger</label><input type="text" id="cMessenger" placeholder="pseudo / lien Messenger"></div><div class="form-group"><label>Situation</label><select id="cSituation" onchange="_onSituationChange()" style="width:100%;padding:10px;border-radius:var(--radius2);border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:14px"><option value="dehors">Dehors</option><option value="prison">En prison</option></select></div><div class="form-group"><label id="cLieuLabel">Ville</label><input type="text" id="cLieu" list="dlVilles" placeholder="Ville"><datalist id="dlVilles"></datalist><datalist id="dlPrisons"></datalist></div>
       <div class="form-group full"><label>Notes / Commentaires</label><textarea id="cNotes" placeholder="Informations, commentaires libres..." style="width:100%;padding:10px;border-radius:var(--radius2);border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:14px;resize:vertical;min-height:80px"></textarea></div>
       <div class="form-group full"><label>Photo de profil</label>
         <div style="display:flex;align-items:center;gap:12px">
@@ -1484,7 +1484,7 @@ function renderMensual(){
     var map={},cumul={};
     filtered.forEach(t=>{if(_cpt(t)!==compte)return;if(_skip(t))return;if(!map[t.client_id])map[t.client_id]={nom:t.client_nom||'—',vendu:0,rembourse:0,venduQ:0,rembourseQ:0};var q=parseFloat(t.quantite||0)||0;if(t.type==='debit'){map[t.client_id].vendu+=t.montant_net;map[t.client_id].venduQ+=q;}else{map[t.client_id].rembourse+=t.montant_net;map[t.client_id].rembourseQ+=q;}});
     mensualData.forEach(t=>{if(_cpt(t)!==compte)return;if(_skip(t))return;if(!cumul[t.client_id])cumul[t.client_id]={e:0,q:0};var q=parseFloat(t.quantite||0)||0;if(t.type==='debit'){cumul[t.client_id].e+=t.montant_net;cumul[t.client_id].q+=q;}else{cumul[t.client_id].e-=t.montant_net;cumul[t.client_id].q-=q;}});
-    return Object.keys(map).map(function(cid){var v=map[cid];var c=cumul[cid]||{e:0,q:0};return {nom:v.nom,vendu:v.vendu,rembourse:v.rembourse,dette:v.vendu-v.rembourse,cumul:c.e,venduQ:v.venduQ,rembourseQ:v.rembourseQ,detteQ:v.venduQ-v.rembourseQ,cumulQ:c.q};}).filter(function(r){return Math.abs(r.vendu)>0.001||Math.abs(r.rembourse)>0.001||Math.abs(r.venduQ)>0.001||Math.abs(r.rembourseQ)>0.001;}).sort(function(a,b){return b.dette-a.dette;});
+    return Object.keys(map).map(function(cid){var v=map[cid];var c=cumul[cid]||{e:0,q:0};return {cid:cid,nom:v.nom,vendu:v.vendu,rembourse:v.rembourse,dette:v.vendu-v.rembourse,cumul:c.e,venduQ:v.venduQ,rembourseQ:v.rembourseQ,detteQ:v.venduQ-v.rembourseQ,cumulQ:c.q};}).filter(function(r){return Math.abs(r.vendu)>0.001||Math.abs(r.rembourse)>0.001||Math.abs(r.venduQ)>0.001||Math.abs(r.rembourseQ)>0.001;}).sort(function(a,b){return b.dette-a.dette;});
   }
   function pqf(n){var r=Math.round(n*100)/100;return (r>0?'+':'')+r+' pq';}
   const tbody=document.getElementById('mensualTbody');tbody.innerHTML='';
@@ -1495,6 +1495,7 @@ function renderMensual(){
     var hr=document.createElement('tr');hr.innerHTML='<td colspan="5" style="background:var(--bg3);color:var(--gold2);font-weight:700;padding:8px 12px;font-size:13px">'+sp[1]+(pq?' <span style="font-weight:400;color:var(--text3);font-size:11px">(en paquets, valeur revente entre parentheses)</span>':'')+'</td>';tbody.appendChild(hr);
     rows.forEach(r=>{
       const tr=document.createElement('tr');
+      if(r.cid&&typeof openClientSolde==='function'){tr.style.cursor='pointer';tr.onclick=function(){openClientSolde(parseInt(r.cid));};}/* ligne client cliquable */
       if(pq){
         const dc=r.detteQ>0?'var(--green)':r.detteQ<0?'var(--red)':'var(--text3)';
         const cc=r.cumulQ>0?'var(--green)':r.cumulQ<0?'var(--red)':'var(--text3)';
@@ -1644,7 +1645,7 @@ async function loadSolde(){
   var infoCard = '<div class="card" style="grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:16px 20px">'
     + photoHtml
     + '<div style="flex:1"><div style="font-size:17px;font-weight:600;color:var(--text)">'+(clientData.nom||'—')+'</div>'
-    + '<div style="font-size:12px;color:var(--text3);margin-top:2px">'+(clientData.email||'')+(clientData.email&&clientData.tel?' · ':'')+(clientData.tel||'')+'</div>'+ '<div style="font-size:12px;color:var(--text3);margin-top:4px">'+((clientData.type_client==="cd")?'<span style="background:var(--gold2);color:#1a1a1a;padding:1px 6px;border-radius:4px;font-weight:700">CD</span>':'<span style="background:var(--bg3);color:var(--text2);padding:1px 6px;border-radius:4px">Extérieur</span>')+((clientData.batiment||clientData.etage)?(' · Bât '+(clientData.batiment||'-')+' · Ét. '+(clientData.etage||'-')):'')+'</div>'+ (((clientData.snap||clientData.whatsapp||clientData.messenger))?('<div style="font-size:12px;color:var(--text3);margin-top:4px">'+[clientData.snap?('👻 '+clientData.snap):'',clientData.whatsapp?('💬 '+clientData.whatsapp):'',clientData.messenger?('📨 '+clientData.messenger):''].filter(Boolean).join(' · ')+'</div>'):'')
+    + '<div style="font-size:12px;color:var(--text3);margin-top:2px">'+(clientData.email||'')+(clientData.email&&clientData.tel?' · ':'')+(clientData.tel||'')+'</div>'+ '<div style="font-size:12px;color:var(--text3);margin-top:4px">'+((clientData.type_client==="cd")?'<span style="background:var(--gold2);color:#1a1a1a;padding:1px 6px;border-radius:4px;font-weight:700">CD</span>':'<span style="background:var(--bg3);color:var(--text2);padding:1px 6px;border-radius:4px">Extérieur</span>')+((clientData.batiment||clientData.etage)?(' · Bât '+(clientData.batiment||'-')+' · Ét. '+(clientData.etage||'-')):'')+'</div>'+ (((clientData.snap||clientData.whatsapp||clientData.messenger))?('<div style="font-size:12px;color:var(--text3);margin-top:4px">'+[clientData.snap?('👻 '+clientData.snap):'',clientData.whatsapp?('💬 '+clientData.whatsapp):'',clientData.messenger?('📨 '+clientData.messenger):''].filter(Boolean).join(' · ')+'</div>'):'')+ ((clientData.lieu||clientData.situation==='prison')?('<div style="font-size:12px;color:var(--text3);margin-top:4px">'+(clientData.situation==='prison'?('🔒 Prison : '+(clientData.lieu||'-')):('📍 '+(clientData.lieu||'-')))+'</div>'):'')
     + notesHtml + '</div>'
     + '<button class="btn" style="font-size:12px;background:var(--gold2);color:#1a1a1a;margin-right:6px" onclick="solderDette('+cid+')">Solder / Remise</button><button class="btn" style="font-size:12px" onclick="openEditClient('+cid+')">✏ Modifier</button>'
     + '</div>';
@@ -2132,7 +2133,7 @@ async function saveTrans(){
 
 // ── CLIENTS CRUD ──
 function openAddClientFresh(){
-  document.getElementById('cId').value='';['cNom','cEmail','cTel','cNotes','cBatiment','cEtage','cSnap','cWhatsapp','cMessenger'].forEach(id=>{var _e=document.getElementById(id);if(_e)_e.value='';});if(document.getElementById('cType'))document.getElementById('cType').value='exterieur';
+  document.getElementById('cId').value='';['cNom','cEmail','cTel','cNotes','cBatiment','cEtage','cSnap','cWhatsapp','cMessenger'].forEach(id=>{var _e=document.getElementById(id);if(_e)_e.value='';});if(document.getElementById('cType'))document.getElementById('cType').value='exterieur';if(document.getElementById('cLieu'))document.getElementById('cLieu').value='';if(document.getElementById('cSituation'))document.getElementById('cSituation').value='dehors';if(typeof loadLieux==='function')loadLieux();if(typeof _onSituationChange==='function')_onSituationChange();
   document.getElementById('clientModalTitle').textContent='Nouveau client';
   document.getElementById('clientModalSub').textContent='Ajouter à votre liste';
   document.getElementById('btnSaveClient').textContent='Créer';
@@ -2144,7 +2145,7 @@ function openEditClient(cid){
   const c=clientsCache.find(x=>x.id===cid);if(!c)return;
   document.getElementById('cId').value=cid;
   document.getElementById('cNom').value=c.nom||'';document.getElementById('cEmail').value=c.email||'';
-  document.getElementById('cTel').value=c.tel||'';document.getElementById('cNotes').value=c.notes||'';if(document.getElementById('cBatiment'))document.getElementById('cBatiment').value=c.batiment||'';if(document.getElementById('cEtage'))document.getElementById('cEtage').value=c.etage||'';if(document.getElementById('cSnap'))document.getElementById('cSnap').value=c.snap||'';if(document.getElementById('cWhatsapp'))document.getElementById('cWhatsapp').value=c.whatsapp||'';if(document.getElementById('cMessenger'))document.getElementById('cMessenger').value=c.messenger||'';if(document.getElementById('cType'))document.getElementById('cType').value=c.type_client||'exterieur';
+  document.getElementById('cTel').value=c.tel||'';document.getElementById('cNotes').value=c.notes||'';if(document.getElementById('cBatiment'))document.getElementById('cBatiment').value=c.batiment||'';if(document.getElementById('cEtage'))document.getElementById('cEtage').value=c.etage||'';if(document.getElementById('cSnap'))document.getElementById('cSnap').value=c.snap||'';if(document.getElementById('cWhatsapp'))document.getElementById('cWhatsapp').value=c.whatsapp||'';if(document.getElementById('cMessenger'))document.getElementById('cMessenger').value=c.messenger||'';if(document.getElementById('cType'))document.getElementById('cType').value=c.type_client||'exterieur';if(document.getElementById('cSituation'))document.getElementById('cSituation').value=c.situation||'dehors';if(document.getElementById('cLieu'))document.getElementById('cLieu').value=c.lieu||'';if(typeof loadLieux==='function')loadLieux();if(typeof _onSituationChange==='function')_onSituationChange();
   // Charger la photo existante si disponible
   _photoData = c.photo || null;
   var prev = document.getElementById('cPhotoPreview');
@@ -2160,7 +2161,7 @@ async function saveClient(){
   if(!nom){notify('Le nom est obligatoire','error');return;}
   const cid=document.getElementById('cId').value;
   const btn=document.getElementById('btnSaveClient');btn.textContent='...';btn.disabled=true;
-  const body={nom,email:document.getElementById('cEmail').value,tel:document.getElementById('cTel').value,notes:document.getElementById('cNotes').value,batiment:(document.getElementById('cBatiment')||{}).value||'',etage:(document.getElementById('cEtage')||{}).value||'',type_client:(document.getElementById('cType')||{}).value||'exterieur',snap:(document.getElementById('cSnap')||{}).value||'',whatsapp:(document.getElementById('cWhatsapp')||{}).value||'',messenger:(document.getElementById('cMessenger')||{}).value||'',photo:_photoData||undefined};
+  const body={nom,email:document.getElementById('cEmail').value,tel:document.getElementById('cTel').value,notes:document.getElementById('cNotes').value,batiment:(document.getElementById('cBatiment')||{}).value||'',etage:(document.getElementById('cEtage')||{}).value||'',type_client:(document.getElementById('cType')||{}).value||'exterieur',snap:(document.getElementById('cSnap')||{}).value||'',whatsapp:(document.getElementById('cWhatsapp')||{}).value||'',messenger:(document.getElementById('cMessenger')||{}).value||'',situation:(document.getElementById('cSituation')||{}).value||'dehors',lieu:(document.getElementById('cLieu')||{}).value||'',photo:_photoData||undefined};
   const res=cid?await api('/api/clients/'+cid,{method:'PUT',body}):await api('/api/clients',{method:'POST',body});
   btn.textContent=cid?'Enregistrer':'Créer';btn.disabled=false;
   if(res&&res.ok){closeModal('client');notify(cid?'Client modifié':'Client créé');await loadClients();}
@@ -8085,6 +8086,28 @@ async function pretModalSave(){
     if(ss&&ss.value&&typeof loadSolde==='function') loadSolde();
   }catch(e){ if(typeof notify==='function')notify('Erreur','error'); }
   if(btn)btn.disabled=false;
+}
+
+</script>
+<script>
+
+/* ===== PRISON / VILLE ===== */
+async function loadLieux(){
+  try{
+    var r=await api('/api/clients/lieux');
+    if(r&&r.ok&&r.data){
+      var dv=document.getElementById('dlVilles'), dp=document.getElementById('dlPrisons');
+      function _opts(arr){return (arr||[]).map(function(x){return '<option value="'+(''+x).replace(/"/g,'&quot;')+'">';}).join('');}
+      if(dv) dv.innerHTML=_opts(r.data.villes);
+      if(dp) dp.innerHTML=_opts(r.data.prisons);
+    }
+  }catch(e){}
+}
+function _onSituationChange(){
+  var s=(document.getElementById('cSituation')||{}).value||'dehors';
+  var lbl=document.getElementById('cLieuLabel'), inp=document.getElementById('cLieu');
+  if(s==='prison'){ if(lbl)lbl.textContent='Prison'; if(inp){inp.setAttribute('list','dlPrisons');inp.placeholder='Nom de la prison';} }
+  else { if(lbl)lbl.textContent='Ville'; if(inp){inp.setAttribute('list','dlVilles');inp.placeholder='Ville';} }
 }
 
 </script>

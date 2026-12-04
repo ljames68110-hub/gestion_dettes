@@ -190,12 +190,12 @@ def has_pin():
 
 # ── CLIENTS ───────────────────────────────────────────────────────────────────
 
-def add_client(nom, email=None, tel=None, notes=None, associe=0, photo=None, batiment=None, etage=None, type_client=None, snap=None, whatsapp=None, messenger=None):
+def add_client(nom, email=None, tel=None, notes=None, associe=0, photo=None, batiment=None, etage=None, type_client=None, snap=None, whatsapp=None, messenger=None, situation=None, lieu=None):
     _ensure_associe_column()
     with get_conn() as conn:
         cur = conn.execute(
-            "INSERT INTO clients (nom,email,tel,notes,associe,photo,batiment,etage,type_client,snap,whatsapp,messenger) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (nom, email or "", tel or "", notes or "", int(associe or 0), photo or "", batiment or "", etage or "", type_client or "exterieur", snap or "", whatsapp or "", messenger or "")
+            "INSERT INTO clients (nom,email,tel,notes,associe,photo,batiment,etage,type_client,snap,whatsapp,messenger,situation,lieu) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (nom, email or "", tel or "", notes or "", int(associe or 0), photo or "", batiment or "", etage or "", type_client or "exterieur", snap or "", whatsapp or "", messenger or "", situation or "dehors", lieu or "")
         )
         conn.commit()
         return cur.lastrowid
@@ -207,6 +207,7 @@ def get_clients():
             "SELECT id, nom, email, tel, notes, COALESCE(associe,0) as associe, COALESCE(photo,'') as photo, "
             "COALESCE(batiment,'') as batiment, COALESCE(etage,'') as etage, COALESCE(type_client,'exterieur') as type_client, "
             "COALESCE(snap,'') as snap, COALESCE(whatsapp,'') as whatsapp, COALESCE(messenger,'') as messenger, "
+            "COALESCE(situation,'dehors') as situation, COALESCE(lieu,'') as lieu, "
             "(CASE WHEN COALESCE(clients.associe,0)=1 THEN "
             "(SELECT COALESCE(SUM(CASE WHEN t.type='debit' THEN t.montant_brut ELSE 0 END) - SUM(CASE WHEN t.type='credit' THEN t.montant_brut ELSE 0 END) + SUM(CASE WHEN t.type='credit' THEN COALESCE(t.frais,0) ELSE 0 END),0) FROM transactions t WHERE t.client_id=clients.id) "
             "ELSE "
@@ -223,14 +224,14 @@ def get_client(client_id: int):
         ).fetchone()
     return dict(row) if row else None
 
-def update_client(client_id: int, nom=None, email=None, tel=None, notes=None, photo=None, batiment=None, etage=None, type_client=None, snap=None, whatsapp=None, messenger=None):
+def update_client(client_id: int, nom=None, email=None, tel=None, notes=None, photo=None, batiment=None, etage=None, type_client=None, snap=None, whatsapp=None, messenger=None, situation=None, lieu=None):
     _ensure_associe_column()
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM clients WHERE id=?", (client_id,)).fetchone()
         if not row:
             return False
         conn.execute(
-            "UPDATE clients SET nom=?,email=?,tel=?,notes=?,photo=?,batiment=?,etage=?,type_client=?,snap=?,whatsapp=?,messenger=? WHERE id=?",
+            "UPDATE clients SET nom=?,email=?,tel=?,notes=?,photo=?,batiment=?,etage=?,type_client=?,snap=?,whatsapp=?,messenger=?,situation=?,lieu=? WHERE id=?",
             (nom or row["nom"], email or row["email"],
              tel or row["tel"], notes or row["notes"],
              (photo if photo is not None else row["photo"]),
@@ -239,7 +240,9 @@ def update_client(client_id: int, nom=None, email=None, tel=None, notes=None, ph
              (type_client if type_client is not None else row["type_client"]),
              (snap if snap is not None else row["snap"]),
              (whatsapp if whatsapp is not None else row["whatsapp"]),
-             (messenger if messenger is not None else row["messenger"]), client_id)
+             (messenger if messenger is not None else row["messenger"]),
+             (situation if situation is not None else row["situation"]),
+             (lieu if lieu is not None else row["lieu"]), client_id)
         )
         conn.commit()
     return True
@@ -1197,6 +1200,14 @@ def adjust_stock_catalogue(item_id, delta):
 
 
 # -- ASSOCIES -----------------------------------------------------------------
+def get_lieux():
+    _ensure_associe_column()
+    with get_conn() as conn:
+        v = [r[0] for r in conn.execute("SELECT DISTINCT lieu FROM clients WHERE COALESCE(situation,'dehors')!='prison' AND COALESCE(lieu,'')!='' ORDER BY lieu COLLATE NOCASE").fetchall()]
+        p = [r[0] for r in conn.execute("SELECT DISTINCT lieu FROM clients WHERE situation='prison' AND COALESCE(lieu,'')!='' ORDER BY lieu COLLATE NOCASE").fetchall()]
+    return {"villes": v, "prisons": p}
+
+
 def _ensure_associe_column():
     with get_conn() as conn:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(clients)").fetchall()}
@@ -1223,6 +1234,12 @@ def _ensure_associe_column():
             conn.commit()
         if "messenger" not in cols:
             conn.execute("ALTER TABLE clients ADD COLUMN messenger TEXT DEFAULT ''")
+            conn.commit()
+        if "situation" not in cols:
+            conn.execute("ALTER TABLE clients ADD COLUMN situation TEXT DEFAULT 'dehors'")
+            conn.commit()
+        if "lieu" not in cols:
+            conn.execute("ALTER TABLE clients ADD COLUMN lieu TEXT DEFAULT ''")
             conn.commit()
 
 def get_associes():

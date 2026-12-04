@@ -128,6 +128,11 @@ def dashboard():
 def clients_list():
     return ok(db.get_clients())
 
+@app.route("/api/clients/lieux")
+@require_auth
+def clients_lieux():
+    return ok(db.get_lieux())
+
 @app.route("/api/clients", methods=["POST"])
 @require_auth
 def clients_create():
@@ -147,6 +152,8 @@ def clients_create():
         snap=data.get("snap", ""),
         whatsapp=data.get("whatsapp", ""),
         messenger=data.get("messenger", ""),
+        situation=data.get("situation", "dehors"),
+        lieu=data.get("lieu", ""),
     )
     return ok(db.get_client(cid)), 201
 
@@ -162,7 +169,7 @@ def clients_get(cid):
 @require_auth
 def clients_update(cid):
     data = request.json or {}
-    if not db.update_client(cid, **{k: data.get(k) for k in ("nom","email","tel","notes","photo","batiment","etage","type_client","snap","whatsapp","messenger")}):
+    if not db.update_client(cid, **{k: data.get(k) for k in ("nom","email","tel","notes","photo","batiment","etage","type_client","snap","whatsapp","messenger","situation","lieu")}):
         return err("Client introuvable", 404)
     return ok(db.get_client(cid))
 
