@@ -1199,6 +1199,85 @@ def adjust_stock_catalogue(item_id, delta):
         conn.commit()
 
 
+# -- PERTES / ECHANTILLONS ----------------------------------------------------
+def _ensure_pertes_table():
+    with get_conn() as conn:
+        conn.execute("""CREATE TABLE IF NOT EXISTS pertes (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            catalogue_id INTEGER,
+            nom          TEXT DEFAULT '',
+            quantite     REAL DEFAULT 0,
+            unite        TEXT DEFAULT 'piece',
+            prix_achat   REAL DEFAULT 0,
+            valeur       REAL DEFAULT 0,
+            motif        TEXT DEFAULT 'perte',
+            note         TEXT DEFAULT '',
+            date         TEXT DEFAULT (date('now')),
+            created_at   TEXT DEFAULT (datetime('now'))
+        )""")
+        conn.commit()
+
+
+def add_perte(catalogue_id, quantite, motif="perte", note="", date=""):
+    """Enregistre une perte/echantillon : trace datee + sortie de stock (catalogue + lot LIFO)."""
+    _ensure_pertes_table()
+    _ensure_catalogue_table()
+    quantite = abs(float(quantite or 0))
+    if quantite <= 0:
+        raise ValueError("Quantite invalide")
+    with get_conn() as conn:
+        cat = conn.execute(
+            "SELECT id,nom,COALESCE(unite,'piece') AS unite,COALESCE(prix_achat,0) AS prix_achat "
+            "FROM catalogue WHERE id=?", (catalogue_id,)).fetchone()
+        if not cat:
+            raise ValueError("Article introuvable")
+        nom = cat["nom"]; unite = cat["unite"]; pa = float(cat["prix_achat"] or 0)
+        valeur = round(quantite * pa, 2)
+        if not date:
+            date = conn.execute("SELECT date('now')").fetchone()[0]
+        cur = conn.execute(
+            "INSERT INTO pertes (catalogue_id,nom,quantite,unite,prix_achat,valeur,motif,note,date) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
+            (catalogue_id, nom, quantite, unite, pa, valeur, (motif or "perte"), (note or ""), date))
+        pid = cur.lastrowid
+        # sortie du stock catalogue (jamais sous zero)
+        conn.execute("UPDATE catalogue SET stock = MAX(0, COALESCE(stock,0) - ?) WHERE id=?",
+                     (quantite, catalogue_id))
+        # sortie du lot le plus recent ayant du stock (LIFO), si un lot correspond a l'article
+        lot = conn.execute(
+            "SELECT id FROM entrees_materiel "
+            "WHERE description=? AND COALESCE(stock_restant, quantite) > 0 "
+            "ORDER BY date DESC, id DESC LIMIT 1", (nom,)).fetchone()
+        if lot:
+            conn.execute(
+                "UPDATE entrees_materiel SET stock_restant = MAX(0, COALESCE(stock_restant, quantite) - ?) "
+                "WHERE id=?", (quantite, lot["id"]))
+        conn.commit()
+    return pid
+
+
+def get_pertes(limit=None):
+    _ensure_pertes_table()
+    with get_conn() as conn:
+        sql = "SELECT * FROM pertes ORDER BY date DESC, id DESC"
+        if limit:
+            sql += " LIMIT " + str(int(limit))
+        return [dict(r) for r in conn.execute(sql).fetchall()]
+
+
+def delete_perte(pid):
+    """Supprime une perte et rend la quantite au stock catalogue."""
+    _ensure_pertes_table()
+    with get_conn() as conn:
+        p = conn.execute("SELECT catalogue_id, quantite FROM pertes WHERE id=?", (pid,)).fetchone()
+        if p and p["catalogue_id"]:
+            conn.execute("UPDATE catalogue SET stock = COALESCE(stock,0) + ? WHERE id=?",
+                         (float(p["quantite"] or 0), p["catalogue_id"]))
+        conn.execute("DELETE FROM pertes WHERE id=?", (pid,))
+        conn.commit()
+    return True
+
+
 # -- ASSOCIES -----------------------------------------------------------------
 def get_lieux():
     _ensure_associe_column()

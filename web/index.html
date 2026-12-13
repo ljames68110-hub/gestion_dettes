@@ -648,7 +648,7 @@ select option{background:var(--bg3)}
           </table>
         </div>
         <div class="table-wrap" style="margin-top:16px">
-          <div class="table-header"><span>📦 Stock articles (catalogue)</span></div>
+          <div class="table-header"><span>📦 Stock articles (catalogue)</span><button class="btn" onclick="openPerteModal()" style="background:var(--gold2);color:#1a1a1a">➖ Perte / Échantillon</button></div>
           <table>
             <thead><tr><th>Article</th><th>Categorie</th><th>Stock</th><th>Vendu</th><th>Benefice</th><th>Statut</th></tr></thead>
             <tbody id="stockCatalogueTbody"></tbody>
@@ -659,6 +659,13 @@ select option{background:var(--bg3)}
           <table>
             <thead><tr><th>Type</th><th>Stock</th><th>Prix</th></tr></thead>
             <tbody id="stockTabacTbody"></tbody>
+          </table>
+        </div>
+        <div class="table-wrap" style="margin-top:16px">
+          <div class="table-header"><span>➖ Pertes &amp; échantillons</span><span id="pertesTotal" style="color:var(--red);font-weight:600"></span></div>
+          <table>
+            <thead><tr><th>Date</th><th>Article</th><th>Quantité</th><th>Motif</th><th>Valeur</th><th></th></tr></thead>
+            <tbody id="pertesTbody"></tbody>
           </table>
         </div>
       </div>
@@ -3366,7 +3373,85 @@ async function deleteMotif(mid) {
 // ══════════════════════════════════════════════════════
 // STOCK
 // ══════════════════════════════════════════════════════
-async function loadStock() {loadStockExtra();
+/* === PERTES / ECHANTILLONS === */
+var pertesCache=[];
+var _PERTE_INP='width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:14px';
+function openPerteModal(){
+  if(!catalogueCache||!catalogueCache.length){ if(typeof loadCatalogue==='function'){ loadCatalogue().then(_buildPerteModal); return; } }
+  _buildPerteModal();
+}
+function _buildPerteModal(){
+  var old=document.getElementById('modalPerte'); if(old) old.remove();
+  var opts=(catalogueCache||[]).slice().sort(function(a,b){return (a.nom||'').localeCompare(b.nom||'');}).map(function(it){
+    var u=it.unite==='gramme'?'g':(it.unite==='litre'?'L':'pcs');
+    var st=Math.round((parseFloat(it.stock||0))*100)/100;
+    return '<option value="'+it.id+'" data-unite="'+(it.unite||'piece')+'">'+it.nom+' — stock '+st+' '+u+'</option>';
+  }).join('');
+  if(!opts){ notify('Catalogue vide','error'); return; }
+  var today=new Date().toISOString().slice(0,10);
+  var m=document.createElement('div');
+  m.className='modal-bg'; m.id='modalPerte';
+  m.setAttribute('onclick',"if(event.target===this)closePerteModal()");
+  m.innerHTML='<div class="modal" style="max-width:440px">'
+    +'<div class="modal-title">➖ Perte / Échantillon</div>'
+    +'<div class="modal-sub">Sort la quantité du stock et garde une trace datée.</div>'
+    +'<div class="form-group" style="margin-bottom:12px"><label style="font-size:12px;color:var(--text3)">Article</label><select id="perteArticle" style="'+_PERTE_INP+'" onchange="_perteUniteRefresh()">'+opts+'</select></div>'
+    +'<div class="form-group" style="margin-bottom:12px"><label style="font-size:12px;color:var(--text3)">Quantité perdue <span id="perteUnite" style="color:var(--text3)"></span></label><input type="number" id="perteQte" step="0.01" min="0" value="0" style="'+_PERTE_INP+'"></div>'
+    +'<div class="form-group" style="margin-bottom:12px"><label style="font-size:12px;color:var(--text3)">Motif</label><select id="perteMotif" style="'+_PERTE_INP+'"><option value="perte">Perte</option><option value="echantillon">Échantillon</option><option value="casse">Casse</option><option value="vol">Vol</option><option value="consommation perso">Consommation perso</option></select></div>'
+    +'<div class="form-group" style="margin-bottom:12px"><label style="font-size:12px;color:var(--text3)">Date</label><input type="date" id="perteDate" value="'+today+'" style="'+_PERTE_INP+'"></div>'
+    +'<div class="form-group" style="margin-bottom:4px"><label style="font-size:12px;color:var(--text3)">Note (optionnel)</label><input type="text" id="perteNote" placeholder="ex : échantillon pour client" style="'+_PERTE_INP+'"></div>'
+    +'<div class="modal-actions"><button class="btn" onclick="closePerteModal()">Annuler</button><button class="btn primary" onclick="savePerte()">Enregistrer</button></div>'
+    +'</div>';
+  document.body.appendChild(m);
+  m.classList.add('open');
+  _perteUniteRefresh();
+}
+function _perteUniteRefresh(){
+  var sel=document.getElementById('perteArticle'); if(!sel)return;
+  var o=sel.options[sel.selectedIndex]; var u=o?o.getAttribute('data-unite'):'piece';
+  var el=document.getElementById('perteUnite'); if(el)el.textContent=u==='gramme'?'(g)':(u==='litre'?'(L)':'(pcs)');
+}
+function closePerteModal(){var m=document.getElementById('modalPerte');if(m){m.classList.remove('open');m.remove();}}
+async function savePerte(){
+  var cid=parseInt((document.getElementById('perteArticle')||{}).value||0);
+  var qte=parseFloat((document.getElementById('perteQte')||{}).value||0);
+  if(!cid){notify('Choisissez un article','error');return;}
+  if(!(qte>0)){notify('Quantité invalide','error');return;}
+  var body={catalogue_id:cid,quantite:qte,motif:(document.getElementById('perteMotif')||{}).value||'perte',note:(document.getElementById('perteNote')||{}).value||'',date:(document.getElementById('perteDate')||{}).value||''};
+  var res=await api('/api/pertes',{method:'POST',body:body});
+  if(res&&res.ok){notify('Perte enregistrée');closePerteModal();if(typeof loadCatalogue==='function')await loadCatalogue();if(typeof loadStock==='function')loadStock();}
+  else notify((res&&res.error)||'Erreur','error');
+}
+async function loadPertes(){
+  var tb=document.getElementById('pertesTbody'); if(!tb)return;
+  var res=await api('/api/pertes'); if(!res||!res.ok)return;
+  pertesCache=res.data||[]; var tot=0;
+  var te=document.getElementById('pertesTotal');
+  if(!pertesCache.length){tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:18px">Aucune perte enregistrée</td></tr>';if(te)te.textContent='';return;}
+  tb.innerHTML='';
+  pertesCache.forEach(function(p){
+    tot+=parseFloat(p.valeur||0);
+    var u=p.unite==='gramme'?'g':(p.unite==='litre'?'L':'pcs');
+    var q=Math.round((parseFloat(p.quantite||0))*100)/100;
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td style="color:var(--text3)">'+fmtDate(p.date)+'</td>'
+      +'<td style="color:var(--text)">'+(p.nom||'')+'</td>'
+      +'<td class="mono">'+q+' '+u+'</td>'
+      +'<td style="color:var(--text3)">'+(p.motif||'')+(p.note?(' — '+p.note):'')+'</td>'
+      +'<td class="mono" style="color:var(--red)">'+fmt(parseFloat(p.valeur||0))+'</td>'
+      +'<td><button class="btn danger" style="padding:3px 7px;font-size:11px" title="Supprimer" onclick="deletePerte('+p.id+')">🗑</button></td>';
+    tb.appendChild(tr);
+  });
+  if(te)te.textContent='Total perdu : '+fmt(tot);
+}
+async function deletePerte(pid){
+  if(!confirm('Supprimer cette perte ? La quantité sera réajoutée au stock.'))return;
+  var res=await api('/api/pertes/'+pid,{method:'DELETE'});
+  if(res&&res.ok){notify('Perte supprimée');if(typeof loadCatalogue==='function')await loadCatalogue();if(typeof loadStock==='function')loadStock();}
+  else notify('Erreur','error');
+}
+
+async function loadStock() {loadStockExtra();loadPertes();
   var res = await api('/api/entrees');
   if (!res || !res.ok) { return; }
   var items = res.data;
@@ -3636,6 +3721,13 @@ function ouvrirChoixFraisEntree(clientId){
   modal.style.display = 'flex';
 }
 
+async function voirVente(id){
+  id=parseInt(id);
+  var found=(allTransactions||[]).find(function(t){return t.id===id;})||((typeof clientTransactions!=='undefined')&&clientTransactions[id]);
+  if(!found){ try{ var r=await api('/api/transactions'); if(r&&r.ok&&r.data){ allTransactions=r.data; } }catch(e){} }
+  if(typeof openTransDetail==='function'){ openTransDetail(id); }
+  else { notify('Vente introuvable','error'); }
+}
 async function loadDettesSection(cid){/*pj-dettes-fiche*/
   var container = document.getElementById('dettesSection_'+cid);
   if(!container) return;
@@ -3664,6 +3756,7 @@ async function loadDettesSection(cid){/*pj-dettes-fiche*/
       +'<td style="padding:6px 8px;font-size:12px;color:var(--text)">'+(d.motif||'Dette')+'</td>'
       +'<td style="padding:6px 8px;font-size:12px;text-align:right;color:var(--gold2);font-weight:600" class="mono">'+resteTxt+'</td>'
       +'<td style="padding:6px 8px;white-space:nowrap;text-align:right">'
+      +'<button class="btn" style="font-size:11px;padding:3px 8px;margin-right:4px;color:var(--gold2)" onclick="voirVente('+d.id+')" title="Voir la vente d origine">🔎 Vente</button>'
       +'<button class="btn primary" style="font-size:11px;padding:3px 10px;margin-right:4px" onclick="rembDepuisFiche('+cid+','+d.id+')">\uD83D\uDCB0 Rembourser</button>'
       +'<button class="btn" style="font-size:11px;padding:3px 8px;margin-right:4px" onclick="annulerDette('+cid+','+d.id+','+rest+')">\u2717 Annuler</button>'
       +'<button class="btn" style="font-size:11px;padding:3px 8px;color:var(--gold2)" onclick="deduireDeMaDette('+cid+','+d.id+','+rest+')">\u21c4 Ma dette</button>'
@@ -4432,6 +4525,7 @@ function posLoadDettesOuvertes(cid){
       html+='<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap">'
         +'<span style="font-size:12px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:90px">'+(d.motif||'Dette')+' \u2014 reste '+resteTxt+'</span>'
         +'<div style="display:flex;gap:5px;flex:none">'+conv
+        +'<button type="button" class="btn" style="padding:4px 8px;font-size:11px;flex:none;color:var(--gold2)" onclick="voirVente('+d.id+')" title="Voir la vente">🔎</button>'
         +'<button type="button" class="btn" style="padding:4px 10px;font-size:12px;flex:none" onclick="posRembourserDette('+d.id+')">Rembourser</button>'
         +'</div></div>';
     });

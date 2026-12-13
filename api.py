@@ -828,6 +828,39 @@ def entrees_delete(eid):
     db.delete_entree(eid)
     return ok({"deleted": eid})
 
+
+@app.route("/api/pertes")
+@require_auth
+def pertes_list():
+    return ok(db.get_pertes())
+
+
+@app.route("/api/pertes", methods=["POST"])
+@require_auth
+def pertes_create():
+    data = request.json or {}
+    cid = data.get("catalogue_id")
+    if not cid:
+        return err("Article requis")
+    try:
+        pid = db.add_perte(
+            catalogue_id = int(cid),
+            quantite     = float(data.get("quantite", 0)),
+            motif        = (data.get("motif") or "perte"),
+            note         = (data.get("note") or ""),
+            date         = (data.get("date") or ""),
+        )
+    except ValueError as e:
+        return err(str(e))
+    return ok({"id": pid}), 201
+
+
+@app.route("/api/pertes/<int:pid>", methods=["DELETE"])
+@require_auth
+def pertes_delete(pid):
+    db.delete_perte(pid)
+    return ok({"deleted": pid})
+
 # ── RÉCAPITULATIF MENSUEL ─────────────────────────────────────────────────────
 
 @app.route("/api/recap-mensuel")
