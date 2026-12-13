@@ -181,6 +181,16 @@ def clients_delete(cid):
     db.delete_client(cid)
     return ok({"deleted": cid})
 
+@app.route("/api/clients/<int:cid>/banni", methods=["POST"])
+@require_auth
+def clients_set_banni(cid):
+    if not db.get_client(cid):
+        return err("Client introuvable", 404)
+    data = request.json or {}
+    val = int(data.get("banni", 0) or 0)
+    db.set_client_banni(cid, val)
+    return ok({"id": cid, "banni": val})
+
 @app.route("/api/clients/<int:cid>/stats-comptes")
 @require_auth
 def client_stats_comptes(cid):
@@ -269,8 +279,12 @@ def transactions_create():
     if type_ not in ("credit", "debit"):
         return err("type doit être 'credit' ou 'debit'")
 
-    if not db.get_client(data["client_id"]):
+    _cli_banni = db.get_client(data["client_id"])
+    if not _cli_banni:
         return err("Client introuvable", 404)
+    if type_ == "debit" and int((_cli_banni or {}).get("banni", 0) or 0) == 1 \
+       and ("[CAISSE PAYE]" in (data.get("notes") or "") or "[CAISSE CREDIT]" in (data.get("notes") or "")):
+        return err("Client banni : vente impossible")
 
     qty   = float(data["quantite"]) if data.get("unite","piece") == "gramme" else float(data.get("quantite", 1))
     pu    = float(data["prix_unitaire"])

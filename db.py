@@ -207,7 +207,7 @@ def get_clients():
             "SELECT id, nom, email, tel, notes, COALESCE(associe,0) as associe, COALESCE(photo,'') as photo, "
             "COALESCE(batiment,'') as batiment, COALESCE(etage,'') as etage, COALESCE(type_client,'exterieur') as type_client, "
             "COALESCE(snap,'') as snap, COALESCE(whatsapp,'') as whatsapp, COALESCE(messenger,'') as messenger, "
-            "COALESCE(situation,'dehors') as situation, COALESCE(lieu,'') as lieu, "
+            "COALESCE(situation,'dehors') as situation, COALESCE(lieu,'') as lieu, COALESCE(banni,0) as banni, "
             "(CASE WHEN COALESCE(clients.associe,0)=1 THEN "
             "(SELECT COALESCE(SUM(CASE WHEN t.type='debit' THEN t.montant_brut ELSE 0 END) - SUM(CASE WHEN t.type='credit' THEN t.montant_brut ELSE 0 END) + SUM(CASE WHEN t.type='credit' THEN COALESCE(t.frais,0) ELSE 0 END),0) FROM transactions t WHERE t.client_id=clients.id) "
             "ELSE "
@@ -244,6 +244,14 @@ def update_client(client_id: int, nom=None, email=None, tel=None, notes=None, ph
              (situation if situation is not None else row["situation"]),
              (lieu if lieu is not None else row["lieu"]), client_id)
         )
+        conn.commit()
+    return True
+
+def set_client_banni(client_id, banni):
+    """Bannit (1) ou debannit (0) un client."""
+    _ensure_associe_column()
+    with get_conn() as conn:
+        conn.execute("UPDATE clients SET banni=? WHERE id=?", (1 if banni else 0, client_id))
         conn.commit()
     return True
 
@@ -1319,6 +1327,9 @@ def _ensure_associe_column():
             conn.commit()
         if "lieu" not in cols:
             conn.execute("ALTER TABLE clients ADD COLUMN lieu TEXT DEFAULT ''")
+            conn.commit()
+        if "banni" not in cols:
+            conn.execute("ALTER TABLE clients ADD COLUMN banni INTEGER DEFAULT 0")
             conn.commit()
 
 def get_associes():
